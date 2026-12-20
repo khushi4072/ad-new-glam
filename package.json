@@ -1,12 +1,14 @@
 {
-  "name": "portal-admin",
+  "name": "glamourr-admin",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "typecheck": "tsc -b",
+    "preview": "vite preview",
+    "db:test": "sh scripts/db-test.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.87.1",
