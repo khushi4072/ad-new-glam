@@ -149,8 +149,8 @@ export function Overlay({ title, subtitle, onClose, children, variant = "drawer"
 /* ---------------------------------------------------------------------------
    Page building blocks
 --------------------------------------------------------------------------- */
-export function PageHeader({ eyebrow, title, subtitle, action, onAction }: {
-  eyebrow?: string; title: string; subtitle: string; action?: string; onAction?: () => void;
+export function PageHeader({ eyebrow, title, subtitle, action, onAction, children }: {
+  eyebrow?: string; title: string; subtitle: string; action?: string; onAction?: () => void; children?: ReactNode;
 }) {
   return (
     <header className="page-head reveal">
@@ -159,7 +159,10 @@ export function PageHeader({ eyebrow, title, subtitle, action, onAction }: {
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
-      {action && <button className="btn primary" onClick={onAction}><Plus size={17} />{action}</button>}
+      <div className="page-actions">
+        {children}
+        {action && <button className="btn primary" onClick={onAction}><Plus size={17} />{action}</button>}
+      </div>
     </header>
   );
 }

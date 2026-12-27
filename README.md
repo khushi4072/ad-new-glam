@@ -40,7 +40,7 @@ cp .env.example .env.local        # fill in URL + publishable key (never the sec
 | Page | Features |
 |---|---|
 | **Dashboard** | revenue, orders, pending orders, products and customers (each card links to its page); 14-day revenue chart; low-stock list; recent orders |
-| **Products** | SKU (auto if blank), HSN with suggestions, GST rate with a live tax split, barcode, weight; every storefront field (price / was-price, origin, rating, bottle shape, brand colour, gallery); photo upload to Supabase Storage; live/draft toggle from the table; filters for status, category and low stock |
+| **Products** | SKU (auto if blank), HSN with suggestions, GST rate with a live tax split, barcode, weight; every storefront field (price / was-price, origin, rating, bottle shape, brand colour, gallery); photo upload to Supabase Storage; live/draft toggle from the table; **bulk upload** from a CSV with photos (`#/products?bulk=1`); filters for status, category and low stock |
 | **Categories** | slug = the storefront's category id; tagline, tile image, sort order; product counts |
 | **Coupons** | percent or fixed; minimum order, usage limit, start and end dates; state (active / scheduled / expired / used up); click to copy |
 | **Orders** | fulfilment flow pending → processing → shipped → delivered (or cancelled, with a reason); courier + AWB + tracking link when shipping; order timeline; line items, totals, address and payments; mark cash-on-delivery as received |

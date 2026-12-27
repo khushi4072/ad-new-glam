@@ -330,6 +330,22 @@ td s { color: var(--mute); }
 .tax-preview strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .warn-text { color: var(--warn); font-weight: 600; }
 
+/* bulk upload (Products page) */
+.page-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.bulk-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.bulk-steps > div { display: grid; gap: 8px; align-content: start; justify-items: start; }
+.bulk-steps p { font-size: var(--step--1); color: var(--mute); overflow-wrap: anywhere; }
+.bulk-steps label.btn { position: relative; cursor: pointer; }
+.bulk-steps label.btn.disabled { opacity: 0.55; pointer-events: none; }
+.bulk-steps label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bulk-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.bulk-note { padding: 10px 20px; font-size: var(--step--1); color: var(--mute); border-bottom: 1px solid var(--line); }
+.bulk-note.bad, .bad-text, td small.bad-text { color: var(--bad); }
+td small.warn-text { color: var(--warn); }
+.bulk-table { max-height: 460px; overflow-y: auto; }
+.bulk-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 20px; border-top: 1px solid var(--line); font-size: var(--step--1); color: var(--mute); }
+.bulk-foot progress { accent-color: var(--accent); }
+
 /* toasts */
 .toasts { position: fixed; z-index: 90; right: 20px; bottom: 20px; display: grid; gap: 10px; width: min(380px, calc(100% - 40px)); }
 .toast { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-radius: var(--radius-m); background: var(--night); color: oklch(96% 0.01 20); box-shadow: var(--shadow-l); font-size: var(--step--1); animation: toast-in 520ms var(--ease-spring); }

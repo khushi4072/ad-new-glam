@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ImagePlus, Pencil, Star, Trash2, Upload } from "lucide-react";
+import { FileSpreadsheet, ImagePlus, Pencil, Star, Trash2, Upload } from "lucide-react";
 import { IMAGE_BUCKET, supabase } from "../lib/supabase";
 import { discountOf, errorText, imgUrl, money, slugify } from "../lib/format";
 import { useParam } from "../lib/router";
 import { GST_RATES, SHAPES, type Category, type Product } from "../types";
 import { DataTable, Field, Overlay, PageHeader, Segmented, Status, Switch, Toolbar, useRows, useUi } from "../components/ui";
+import { BulkUpload } from "../components/BulkUpload";
 
 type Draft = Omit<Product, "id" | "created_at" | "gallery"> & { id?: string; gallery: string };
 
@@ -21,6 +22,7 @@ export function ProductsPage() {
   const [cat, setCat] = useParam("category", "all");
   const [editId, setEditId] = useParam("edit");
   const [isNew, setIsNew] = useParam("new");
+  const [bulk, setBulk] = useParam("bulk");
   const [categories, setCategories] = useState<Category[]>([]);
   const { rows, loading, error, reload } = useRows<Product>(
     () => supabase.from("products").select("*").order("created_at", { ascending: false }),
@@ -59,7 +61,10 @@ export function ProductsPage() {
 
   return (
     <div className="page">
-      <PageHeader eyebrow="Catalogue" title="Products" subtitle="Everything here is what shoppers see on the storefront." action="Add product" onAction={() => setIsNew("1")} />
+      <PageHeader eyebrow="Catalogue" title="Products" subtitle="Everything here is what shoppers see on the storefront." action="Add product" onAction={() => setIsNew("1")}>
+        {!bulk && <button className="btn ghost" onClick={() => setBulk("1")}><FileSpreadsheet size={17} />Bulk upload</button>}
+      </PageHeader>
+      {bulk && <BulkUpload categories={categories} onClose={() => setBulk("")} onSaved={reload} />}
       <section className="panel">
         <Toolbar search={q} onSearch={setQ} placeholder="Search name, SKU, HSN, barcode…">
           <Segmented label="Status" value={status} onChange={setStatus} options={[
