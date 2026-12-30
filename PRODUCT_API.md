@@ -300,6 +300,7 @@ The database enforces these rules (trigger `order_status_flow` in `schema.sql`),
 | `courier` | string \| null | e.g. `"Delhivery"`. Set when shipped. |
 | `tracking_number` | string \| null | AWB / consignment number. |
 | `tracking_url` | string \| null | Courier tracking page. Link to it if present. |
+| `courier_status`, `courier_status_at` | string, ISO timestamp \| null | Latest Delhivery scan, e.g. `"Dispatched"`, or `"RTO: In Transit"` when the parcel is coming back. |
 | `shipped_at`, `delivered_at`, `cancelled_at` | ISO timestamp \| null | Set by the database when that step happens. |
 | `cancel_reason` | string \| null | |
 | `created_at`, `updated_at` | ISO timestamp | |
@@ -458,5 +459,6 @@ The admin team announces any rename or removal of a field before it ships. New f
 
 | Date | Change |
 |---|---|
+| 2026-12-31 | Orders: `courier_status`, `courier_status_at`. `tracking_number` can now be set while an order is still `processing` (booked, not yet picked up). |
 | 2026-12-20 | Orders: new statuses `shipped` and `delivered` (`completed` kept for old orders); fields `courier`, `tracking_number`, `tracking_url`, `shipped_at`, `delivered_at`, `cancelled_at`, `cancel_reason`; new `order_events` timeline. |
 | 2026-12-20 | Added `sku` (unique, auto-filled), `hsn_code`, `gst_rate`, `barcode`, `weight_grams` on products; `sku`, `hsn_code`, `gst_rate` on order lines. |

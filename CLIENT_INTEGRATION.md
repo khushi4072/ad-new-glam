@@ -141,7 +141,7 @@ Draft products are hidden from you by the database. You don't need to filter `st
 
 `place_order` reads the customer's **cart table** and works out prices, stock, the coupon and shipping **inside the database**. The browser cannot change a total. Shipping is free from **₹2999** (the same as `FREE_SHIPPING_AT` in `useShop.ts`), and ₹99 below that. If you change one, tell the admin team so they change the other.
 
-`p_shipping_address` shape (all optional strings):
+`p_shipping_address` shape. The database accepts gaps, but the courier does not: make everything except `line2` **required** at checkout, with a 6-digit `pincode` and a 10-digit mobile `phone`.
 
 ```json
 { "name": "", "line1": "", "line2": "", "city": "", "state": "", "pincode": "", "phone": "" }

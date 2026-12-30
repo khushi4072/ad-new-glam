@@ -8,6 +8,7 @@ React 19 + Vite + Supabase. Both apps share **one Supabase database** and **one 
 | `README.md` (this file) | running the admin, how it's built |
 | [`PRODUCT_API.md`](PRODUCT_API.md) | any frontend or backend: fetching products (SKU, HSN, GST, barcode, stock) over REST or supabase-js |
 | [`CLIENT_INTEGRATION.md`](CLIENT_INTEGRATION.md) | the storefront team: connecting the store to the same database |
+| [`DELHIVERY.md`](DELHIVERY.md) | booking shipments with Delhivery: setup, daily use, rules |
 | [`DEVOPS.md`](DEVOPS.md) | learning DevOps on this project: secrets, CI, Docker, deploys, backups |
 
 ## Setup

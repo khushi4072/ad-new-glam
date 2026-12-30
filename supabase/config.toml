@@ -1,0 +1,8 @@
+# Both functions check the caller themselves, so the gateway's JWT check is off:
+#   delhivery          signed-in admin (auth.getUser + profiles.role)
+#   delhivery-webhook  the shared secret DELHIVERY_WEBHOOK_SECRET
+[functions.delhivery]
+verify_jwt = false
+
+[functions.delhivery-webhook]
+verify_jwt = false

@@ -4,6 +4,8 @@ import { supabase } from "../lib/supabase";
 import { date, errorText, imgUrl, money } from "../lib/format";
 import { useParam } from "../lib/router";
 import { ORDER_FLOW, ORDER_STATUSES, type Order, type OrderEvent, type OrderItem, type OrderStatus, type Payment } from "../types";
+import { delhivery } from "../lib/delhivery";
+import { AddressForm, DelhiveryShipment, PickupDialog } from "../components/Delhivery";
 import { DataTable, Field, Overlay, PageHeader, Segmented, Status, Toolbar, useRows, useUi } from "../components/ui";
 
 export function OrdersPage() {
@@ -19,10 +21,14 @@ export function OrdersPage() {
     (!q || `${o.number} ${o.profiles?.full_name ?? ""} ${o.profiles?.email ?? ""} ${o.coupon_code ?? ""} ${o.tracking_number ?? ""}`.toLowerCase().includes(q.toLowerCase().replace("#", ""))),
   ), [rows, q, status]);
   const open = rows.find((o) => o.id === openId);
+  const [pickup, setPickup] = useState(false);
+  const ready = rows.filter((o) => o.status === "processing" && o.delhivery_waybill).length;
 
   return (
     <div className="page">
-      <PageHeader eyebrow="Sales" title="Orders" subtitle="Pending → processing → shipped → delivered. Customers see each step on their order page." />
+      <PageHeader eyebrow="Sales" title="Orders" subtitle="Pending → processing → shipped → delivered. Customers see each step on their order page.">
+        <button className="btn ghost" onClick={() => setPickup(true)}><Truck size={16} /> Request pickup{ready > 0 && ` (${ready})`}</button>
+      </PageHeader>
       <section className="panel">
         <Toolbar search={q} onSearch={setQ} placeholder="Order #, customer, email, coupon or AWB…">
           <Segmented label="Status" value={status} onChange={setStatus} options={[
@@ -37,13 +43,14 @@ export function OrdersPage() {
               <td><strong>{o.profiles?.full_name ?? "Customer"}</strong><small>{o.profiles?.email}</small></td>
               <td><strong>{money(o.amount)}</strong>{o.discount > 0 && <small>−{money(o.discount)} discount</small>}</td>
               <td className="upper">{o.payment_method ?? "—"}</td>
-              <td><Status value={o.status} /></td>
+              <td><Status value={o.status} />{o.courier_status && <small>{o.courier_status}</small>}</td>
               <td>{date(o.created_at, true)}</td>
             </tr>
           ))}
         </DataTable>
       </section>
       {open && <OrderDrawer order={open} onClose={() => setOpenId("")} onChanged={reload} />}
+      {pickup && <PickupDialog ready={ready} onClose={() => setPickup(false)} />}
     </div>
   );
 }
@@ -56,6 +63,13 @@ function OrderDrawer({ order, onClose, onChanged }: { order: Order; onClose: () 
   const [ship, setShip] = useState({ courier: order.courier ?? "", tracking_number: order.tracking_number ?? "", tracking_url: order.tracking_url ?? "" });
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
+  const [editAddress, setEditAddress] = useState(false);
+  const booked = !!order.delhivery_waybill;
+
+  // booking or cancelling with Delhivery changes the tracking behind this form
+  useEffect(() => {
+    setShip({ courier: order.courier ?? "", tracking_number: order.tracking_number ?? "", tracking_url: order.tracking_url ?? "" });
+  }, [order.courier, order.tracking_number, order.tracking_url]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -75,9 +89,10 @@ function OrderDrawer({ order, onClose, onChanged }: { order: Order; onClose: () 
     setBusy(true);
     const { error } = await supabase.from("orders").update(patch).eq("id", order.id);
     setBusy(false);
-    if (error) return toast(errorText(error), { tone: "error" });
+    if (error) { toast(errorText(error), { tone: "error" }); return false; }
     toast(done);
     onChanged();
+    return true;
   };
 
   const tracking = () => ({
@@ -96,6 +111,16 @@ function OrderDrawer({ order, onClose, onChanged }: { order: Order; onClose: () 
 
   const cancel = async () => {
     if (!(await confirm({ title: `Cancel order #${order.number}?`, body: "The customer sees it as cancelled. Stock is not put back automatically: adjust it on the product if needed.", confirm: "Cancel order", danger: true }))) return;
+    if (booked) {
+      setBusy(true);
+      try {
+        await delhivery("cancel", { order_id: order.id });
+      } catch (e) {
+        if (!(await confirm({ title: "The Delhivery shipment wasn't cancelled", body: `${errorText(e)} If you go on, cancel it in the Delhivery dashboard, or the parcel may still be delivered.`, confirm: "Cancel order anyway", danger: true }))) return;
+      } finally {
+        setBusy(false);
+      }
+    }
     await save({ status: "cancelled", cancel_reason: reason.trim() || null }, `Order #${order.number} cancelled`);
     setCancelling(false);
   };
@@ -123,18 +148,24 @@ function OrderDrawer({ order, onClose, onChanged }: { order: Order; onClose: () 
         {(order.status === "processing" || order.status === "shipped") && (
           <section className="card">
             <h3><Truck size={13} /> Shipment</h3>
-            <div className="ship-form">
-              <Field label="Courier"><input className="input" list="couriers" placeholder="Delhivery" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
-              <Field label="Tracking / AWB number"><input className="input mono" value={ship.tracking_number} onChange={(e) => setShip({ ...ship, tracking_number: e.target.value })} /></Field>
-              <Field label="Tracking link" hint="Optional. Shown to the customer." wide><input className="input" type="url" placeholder="https://…" value={ship.tracking_url} onChange={(e) => setShip({ ...ship, tracking_url: e.target.value })} /></Field>
-            </div>
-            <datalist id="couriers">{["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post", "Xpressbees", "Shadowfax", "Shiprocket"].map((c) => <option key={c} value={c} />)}</datalist>
+            {(booked || order.status === "processing") && <DelhiveryShipment order={order} onChanged={onChanged} />}
+            {!booked && (
+              <details open={order.status === "shipped" || !!order.tracking_number}>
+                <summary className="muted">{order.status === "shipped" ? "Tracking" : "Use another courier"}</summary>
+                <div className="ship-form">
+                  <Field label="Courier"><input className="input" list="couriers" placeholder="Delhivery" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
+                  <Field label="Tracking / AWB number"><input className="input mono" value={ship.tracking_number} onChange={(e) => setShip({ ...ship, tracking_number: e.target.value })} /></Field>
+                  <Field label="Tracking link" hint="Optional. Shown to the customer." wide><input className="input" type="url" placeholder="https://…" value={ship.tracking_url} onChange={(e) => setShip({ ...ship, tracking_url: e.target.value })} /></Field>
+                </div>
+                <datalist id="couriers">{["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post", "Xpressbees", "Shadowfax", "Shiprocket"].map((c) => <option key={c} value={c} />)}</datalist>
+              </details>
+            )}
             <div className="next-step">
               {order.status === "processing"
-                ? <button className="btn primary" disabled={busy} onClick={() => move("shipped")}>Mark shipped</button>
+                ? <button className="btn ghost" disabled={busy} onClick={() => move("shipped")}>Mark shipped</button>
                 : <>
                     <button className="btn primary" disabled={busy} onClick={() => move("delivered")}>Mark delivered</button>
-                    <button className="btn ghost" disabled={busy} onClick={() => save(tracking(), "Tracking updated")}>Save tracking</button>
+                    {!booked && <button className="btn ghost" disabled={busy} onClick={() => save(tracking(), "Tracking updated")}>Save tracking</button>}
                   </>}
               <button className="btn ghost cancel" disabled={busy} onClick={() => setCancelling(true)}>Cancel order</button>
             </div>
@@ -182,10 +213,16 @@ function OrderDrawer({ order, onClose, onChanged }: { order: Order; onClose: () 
         <section className="card">
           <h3>Customer</h3>
           <p><strong>{order.profiles?.full_name ?? "Customer"}</strong><br /><span className="muted">{order.profiles?.email}</span></p>
-          {a && (
+          {editAddress ? (
+            <AddressForm value={a} busy={busy} onClose={() => setEditAddress(false)}
+              onSave={async (next) => { if (await save({ shipping_address: next }, "Address saved")) setEditAddress(false); }} />
+          ) : a && (
             <p className="address"><MapPin size={14} />
               <span>{[a.name, a.line1, a.line2, [a.city, a.state, a.pincode].filter(Boolean).join(", "), a.phone].filter(Boolean).join("\n")}</span>
             </p>
+          )}
+          {!editAddress && !booked && (order.status === "pending" || order.status === "processing") && (
+            <button className="btn ghost sm" onClick={() => setEditAddress(true)}>{a ? "Edit address" : "Add address"}</button>
           )}
         </section>
 

@@ -18,6 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run functions:test
       - run: npm run build
         env:
           # placeholders: the build only needs them to exist

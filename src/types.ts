@@ -91,6 +91,9 @@ export type Order = {
   courier: string | null;
   tracking_number: string | null;
   tracking_url: string | null;
+  delhivery_waybill: string | null; // set only when booked through the Delhivery API
+  courier_status: string | null;
+  courier_status_at: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
   cancelled_at: string | null;

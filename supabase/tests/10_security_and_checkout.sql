@@ -100,5 +100,29 @@ begin
   if not found then raise exception 'FAIL shipped event missing tracking note'; end if;
   reset role;
 
+  -- Delhivery scans: a booked order, moved by the webhook role
+  insert into public.orders (user_id, amount, status, courier, tracking_number, delhivery_waybill)
+  values ('22222222-2222-2222-2222-222222222222', 100, 'processing', 'Delhivery', 'WB1', 'WB1') returning id into oid;
+  perform set_config('request.jwt.claim.sub', '', true);
+  set local role service_role;
+  if public.apply_courier_scan('NOPE', 'Delivered', 'DL', now()) <> 'unknown' then raise exception 'FAIL unknown waybill'; end if;
+  if public.apply_courier_scan('WB1', 'Manifested', 'UD', '2026-01-01 10:00+05:30') <> 'noted' then raise exception 'FAIL manifested must not ship'; end if;
+  if public.apply_courier_scan('WB1', 'In Transit', 'UD', '2026-01-02 10:00+05:30') <> 'shipped' then raise exception 'FAIL pickup did not ship'; end if;
+  if public.apply_courier_scan('WB1', 'Delivered', 'DL', '2026-01-01 11:00+05:30') <> 'stale' then raise exception 'FAIL stale scan applied'; end if;
+  if public.apply_courier_scan('WB1', 'In Transit', 'RT', '2026-01-03 10:00+05:30') <> 'noted' then raise exception 'FAIL return moved the order'; end if;
+  if public.apply_courier_scan('WB1', 'RTO', 'DL', '2026-01-04 10:00+05:30') <> 'noted' then raise exception 'FAIL RTO counted as delivered'; end if;
+  perform 1 from public.orders where id = oid and status::text = 'shipped' and courier_status = 'RTO';
+  if not found then raise exception 'FAIL RTO state'; end if;
+  reset role;
+  -- a customer calling the function directly changes nothing
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  set local role authenticated;
+  if public.apply_courier_scan('WB1', 'Delivered', 'DL', now()) <> 'unknown' then raise exception 'FAIL customer applied a scan'; end if;
+  reset role;
+  perform set_config('request.jwt.claim.sub', '', true);
+  set local role service_role;
+  if public.apply_courier_scan('WB1', 'Delivered', 'DL', '2026-01-05 10:00+05:30') <> 'delivered' then raise exception 'FAIL delivered scan'; end if;
+  reset role;
+
   raise notice 'All database checks passed';
 end $$;

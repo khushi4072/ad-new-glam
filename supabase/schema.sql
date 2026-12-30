@@ -173,6 +173,13 @@ alter table public.orders add column if not exists shipped_at       timestamptz;
 alter table public.orders add column if not exists delivered_at     timestamptz;
 alter table public.orders add column if not exists cancelled_at     timestamptz;
 alter table public.orders add column if not exists cancel_reason    text;
+-- Delhivery booking (supabase/functions/delhivery). delhivery_waybill is set only
+-- when the shipment was booked through the API; hand-typed AWBs leave it null.
+alter table public.orders add column if not exists delhivery_waybill text;
+alter table public.orders add column if not exists delhivery_attempt integer not null default 1;  -- Delhivery refuses a reused order id, so a re-booking needs a new one
+alter table public.orders add column if not exists courier_status    text;                        -- latest scan, e.g. 'Dispatched' or 'RTO: In Transit'
+alter table public.orders add column if not exists courier_status_at timestamptz;
+create unique index if not exists orders_delhivery_waybill_key on public.orders (delhivery_waybill);
 create index if not exists orders_status_idx on public.orders (status, created_at desc);
 create index if not exists orders_user_idx on public.orders (user_id, created_at desc);
 
@@ -321,6 +328,44 @@ $$;
 drop trigger if exists orders_log_event on public.orders;
 create trigger orders_log_event after insert or update of status on public.orders
   for each row execute procedure public.log_order_event();
+
+-- One Delhivery scan → the order. Called by the webhook (service_role) and by
+-- the admin's "Refresh" button. Not security definer on purpose: RLS then limits
+-- signed-in callers to admins. Scans can arrive late or twice, so older ones are
+-- ignored. A parcel on its way back (RT, or DL + RTO) never counts as delivered.
+create or replace function public.apply_courier_scan(
+  p_waybill text, p_status text, p_status_type text, p_at timestamptz
+) returns text language plpgsql set search_path = public as $$
+declare
+  o public.orders;
+  st text := lower(trim(p_status));
+  ty text := upper(trim(coalesce(p_status_type, '')));
+  returning_home boolean := ty = 'RT' or st = 'rto';
+  next_s text;
+begin
+  select * into o from public.orders where delhivery_waybill = p_waybill for update;
+  if not found then return 'unknown'; end if;
+  if o.courier_status_at is not null and p_at < o.courier_status_at then return 'stale'; end if;
+
+  if not returning_home then
+    if ty = 'DL' and st = 'delivered' then next_s := 'delivered';
+    elsif ty = 'UD' and st in ('in transit', 'pending', 'dispatched') and o.status::text in ('pending', 'processing') then next_s := 'shipped';
+    end if;
+  end if;
+  if o.status::text in ('delivered', 'completed', 'cancelled') then next_s := null; end if;
+
+  update public.orders set
+    courier_status    = case when returning_home and st <> 'rto' then 'RTO: ' || trim(p_status) else trim(p_status) end,
+    courier_status_at = p_at
+  where id = o.id;
+  if next_s is not null then
+    update public.orders set status = next_s::public.order_status, courier = 'Delhivery', tracking_number = p_waybill where id = o.id;
+  end if;
+  return coalesce(next_s, 'noted');
+end;
+$$;
+revoke all on function public.apply_courier_scan(text, text, text, timestamptz) from public, anon;
+grant execute on function public.apply_courier_scan(text, text, text, timestamptz) to authenticated, service_role;
 
 -- orders placed before order_events existed get a starting entry
 insert into public.order_events (order_id, status, created_at)
@@ -491,6 +536,9 @@ grant select, insert, update, delete on
   public.wishlist, public.orders, public.order_items, public.order_events, public.payments
   to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
+-- the Delhivery webhook runs as service_role and touches nothing but orders
+grant usage on schema public to service_role;
+grant select, update on public.orders to service_role;
 
 -- 5. STORAGE: product photos ------------------------------------------------
 insert into storage.buckets (id, name, public)
